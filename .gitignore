@@ -1,0 +1,16 @@
+# 构建产物（锚定仓库根目录，避免误伤同名前缀的目录）
+/build/
+/build-*/
+/out/
+/.cache/
+
+# CMake 生成物
+/CMakeUserPresets.json
+/compile_commands.json
+
+# IDE / 编辑器
+.vs/
+.vscode/
+.idea/
+*.swp
+*~

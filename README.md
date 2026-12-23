@@ -1,0 +1,88 @@
+# sprite-sheet-gen
+
+由 `cpp-new` 生成的 C++ 项目骨架。
+
+## 配置
+
+| 项目 | 选择 |
+|---|---|
+| 编译器 | Clang |
+| 构建系统 | Ninja |
+| C++ 标准 | C++20 |
+| 脚本类型 | .bat |
+| clang-tidy | 关闭 |
+| GUI 依赖 | Qt 6.10.2（Core / Gui / Widgets，本地安装） |
+
+## 环境要求
+
+- CMake ≥ 3.25（`CMakeLists.txt` 中的 `cmake_minimum_required` 为其下限）
+- Clang 与 Ninja 对应的工具链（`debug` / `release` preset）
+- Qt 6.10.2 的 `mingw_64` 安装与配套 MinGW 工具链（`qt-debug` / `qt-release` preset）：
+  - Qt 根目录默认 `E:/qt/6.10.2/mingw_64`
+  - MinGW 工具链默认 `E:/qt/Tools/mingw1310_64`
+
+## 依赖（vcpkg）
+
+依赖以 manifest 方式声明在 `vcpkg.json` 中，构建时自动还原，无需手动 `vcpkg install`。
+
+生成时的 toolchain 处理：如果当时 `VCPKG_ROOT` 已设置，`CMakePresets.json` 里已经挂上
+`$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake`；如果当时未设置，则没有写入 toolchain，
+添加依赖前请先导出 `VCPKG_ROOT`（例如 `set VCPKG_ROOT=E:\vcpkg` / `export VCPKG_ROOT=~/vcpkg`）
+并在 preset 中补上 `CMAKE_TOOLCHAIN_FILE`。
+
+本项目生成时：已挂载 toolchain（VCPKG_ROOT=E:\vcpkg）。
+
+## Qt 6
+
+Qt 通过本地安装接入（不走 vcpkg），默认使用 `E:/qt/6.10.2/mingw_64`，
+由 `CMakeLists.txt` 中的 `find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets)` 链接。
+
+| 项 | 说明 |
+|---|---|
+| Qt 根目录 | 缓存变量 `QT_ROOT`（`-DQT_ROOT=<path>`）> 环境变量 `QT_ROOT` > 默认 `E:/qt/6.10.2/mingw_64` |
+| 开关 | `SPRITE_SHEET_GEN_WITH_QT`（默认 `ON`）；Clang 的 `debug` / `release` preset 显式设为 `OFF` |
+| Qt preset | `qt-debug` / `qt-release`，编译器为 `E:/qt/Tools/mingw1310_64/bin/g++.exe`，vcpkg triplet 为 `x64-mingw-dynamic` |
+| 产物形态 | `qt-*` preset 生成 Windows GUI 子系统程序，启动不弹控制台窗口 |
+
+Qt 的 `mingw_64` 二进制与 Clang 默认的 MSVC ABI 不兼容，所以 Qt 只能用 MinGW 套件构建；
+`debug` / `release` 仍是无 Qt 的控制台版本（打印版本号），仅用于对齐原有 Clang 工作流。
+
+## 构建
+
+```bash
+scripts/build.bat            # 默认 debug（Clang，无 Qt）
+scripts/build.bat release    # Clang release
+scripts/build.bat qt-debug   # Qt 6 / MinGW debug
+scripts/build.bat qt-release # Qt 6 / MinGW release
+```
+
+脚本接受 `debug | release | qt-debug | qt-release`，其余参数返回退出码 2。
+脚本内部通过 `cmake --preset <preset>` 与 `cmake --build --preset <preset>` 驱动，
+编译器、生成器与 C++ 标准都只在 `CMakePresets.json` 中定义一次。
+
+直接调用 CMake 时记得导出 `VCPKG_ROOT`（preset 里的 toolchain 依赖它），
+换 Qt 安装位置则额外传 `-DQT_ROOT=<path>` 或设置环境变量 `QT_ROOT`。
+
+## 运行
+
+```bash
+scripts/run.bat              # 默认 debug
+scripts/run.bat release
+scripts/run.bat qt-debug     # Qt 6 / MinGW debug
+scripts/run.bat qt-release   # Qt 6 / MinGW release
+```
+
+运行脚本不会自动构建：可执行文件不存在时会提示先执行构建。
+`qt-*` 产物依赖 `Qt6Core.dll` / `Qt6Gui.dll` / `Qt6Widgets.dll` 与 MinGW 运行时 DLL，
+`run.bat` 会在启动前把 `%QT_ROOT%\bin`（缺省 `E:\qt\6.10.2\mingw_64\bin`）和
+`E:\qt\Tools\mingw1310_64\bin` 前插到当前进程的 `PATH`，所以无需把这些目录加进系统 PATH。
+
+## 编辑器 / clangd
+
+配置与构建后会在项目根目录生成 `compile_commands.json` 供 clangd 使用。
+它是派生物（已在 `.gitignore` 中忽略），权威副本位于构建目录内：`build/<debug|release>/compile_commands.json`，根目录副本对应最近一次构建所用的配置。
+
+## 代码风格
+
+`.clang-format` 位于项目根目录，在任意子目录执行 `clang-format -i <file>` 都会命中它。
+
