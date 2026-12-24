@@ -43,7 +43,7 @@ private:
         int columns = 1;
     };
 
-    void setCells(QVector<QImage> cells); // 新导入：清空撤销历史
+    void setCells(QVector<QImage> cells, int columns); // 导入新集合（可撤销）
     void refreshView();                   // 预览 + 信息标签 + 撤销/重做可用性 + 缩放
     void pushUndoSnapshot();
     void restoreState(const SheetState& state);

@@ -75,9 +75,10 @@ snap back to the grid with no leftover offset; releasing outside any cell MUST l
 
 ### Requirement: Undo and redo for arrangement changes
 
-The main window SHALL provide undo and redo for sprite reordering and column-count changes, reachable from
-toolbar buttons and keyboard shortcuts (`Ctrl+Z` undo, `Ctrl+Y` / `Ctrl+Shift+Z` redo). A new import SHALL
-clear the history.
+The main window SHALL provide undo and redo for sprite reordering, column-count changes, and importing a new
+folder set, reachable from toolbar buttons and keyboard shortcuts (`Ctrl+Z` undo, `Ctrl+Y` / `Ctrl+Shift+Z` redo).
+Undoing an import SHALL restore the previously imported sprites, their column count and the export availability;
+the first import (when there were no sprites before) leaves nothing to undo.
 
 #### Scenario: Undo a reorder
 - **WHEN** the user reorders sprites and then triggers undo
@@ -88,8 +89,13 @@ clear the history.
 - **THEN** the column count returns to 4 and the preview re-flows accordingly
 
 #### Scenario: History cleared on import
-- **WHEN** the user imports a new folder
-- **THEN** undo and redo become unavailable until another arrangement change happens
+- **WHEN** the application has no sprites loaded and the user imports a folder for the first time
+- **THEN** undo and redo are unavailable until an arrangement change happens
+
+#### Scenario: Undo an import
+- **WHEN** sprites are already loaded and the user imports another folder
+- **THEN** undo returns to the previously imported sprites and column count, and redo returns to the newly
+  imported set
 
 ### Requirement: Sheet information display
 

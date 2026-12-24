@@ -173,19 +173,24 @@ void MainWindow::openFolder() {
         cells.append(cropToCell(image, cell));
     }
 
-    columns_ = defaultColumns(static_cast<int>(cells.size()));
-    setCells(std::move(cells));
+    const int new_columns = defaultColumns(static_cast<int>(cells.size()));
+    setCells(std::move(cells), new_columns);
     statusBar()->showMessage(QStringLiteral("载入 %1 张图片，单元格 %2x%3")
                                  .arg(cells_.size())
                                  .arg(cell.width())
                                  .arg(cell.height()));
 }
 
-void MainWindow::setCells(QVector<QImage> cells) {
+void MainWindow::setCells(QVector<QImage> cells, int columns) {
+    if (!cells_.isEmpty()) {
+        // 导入新文件夹也可撤销：记下上一组 sprites 与列数。
+        pushUndoSnapshot();
+    } else {
+        undo_stack_.clear();
+        redo_stack_.clear();
+    }
     cells_ = std::move(cells);
-    columns_ = std::clamp(columns_, 1, static_cast<int>(cells_.size()));
-    undo_stack_.clear();
-    redo_stack_.clear();
+    columns_ = std::clamp(columns, 1, static_cast<int>(cells_.size()));
 
     const QSignalBlocker blocker(columns_box_);
     columns_box_->setRange(1, static_cast<int>(cells_.size()));
@@ -208,7 +213,9 @@ void MainWindow::restoreState(const SheetState& state) {
     columns_ = std::clamp(state.columns, 1, std::max(1, static_cast<int>(cells_.size())));
 
     const QSignalBlocker blocker(columns_box_);
+    columns_box_->setRange(1, std::max(1, static_cast<int>(cells_.size())));
     columns_box_->setValue(columns_);
+    export_button_->setEnabled(!cells_.isEmpty());
     refreshView();
 }
 

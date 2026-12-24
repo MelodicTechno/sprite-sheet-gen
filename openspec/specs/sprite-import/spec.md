@@ -65,8 +65,9 @@ failed, and SHALL still import the remaining files.
 Choosing the import folder SHALL use the native Windows file dialog with files visible (no folder-only filter),
 filtered to `*.png`, and SHALL provide a "选择文件夹" button that returns the currently browsed folder as the
 chosen folder. Confirming a selected PNG with the dialog's open action SHALL import the folder containing that
-file. Choosing a folder that contains no PNG SHALL show the existing "no PNG" message and leave the current
-sprite list unchanged. Cancelling SHALL leave the current sprite list unchanged.
+file. Choosing a folder that contains no PNG SHALL show the existing "no PNG" message while keeping the dialog
+open so the user can pick another folder, and SHALL leave the current sprite list unchanged. Cancelling SHALL
+leave the current sprite list unchanged.
 
 #### Scenario: Select a folder entry
 - **WHEN** the user single-clicks a folder entry (which opens that folder) and presses the "选择文件夹" button
@@ -82,7 +83,8 @@ sprite list unchanged. Cancelling SHALL leave the current sprite list unchanged.
 
 #### Scenario: Folder without PNGs
 - **WHEN** the user picks a folder that contains no PNG files
-- **THEN** the application shows the "no PNG" message and leaves the current sprite list unchanged
+- **THEN** the application shows the "no PNG" message, leaves the current sprite list unchanged, and keeps the
+  folder chooser open for another selection
 
 #### Scenario: Cancel
 - **WHEN** the user cancels the dialog

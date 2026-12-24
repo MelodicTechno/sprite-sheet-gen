@@ -17,6 +17,17 @@ namespace {
 
 constexpr DWORD kPickCurrentFolderButton = 1001;
 
+// 该目录（非递归）下是否有 .png 文件（后缀大小写不敏感）。
+bool folderHasPng(const QString& dir) {
+    const QFileInfoList files = QDir(dir).entryInfoList(QDir::Files);
+    for (const QFileInfo& info : files) {
+        if (info.suffix().compare(QStringLiteral("png"), Qt::CaseInsensitive) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 QString shellItemPath(IShellItem* item) {
     PWSTR raw = nullptr;
     QString result;
@@ -32,7 +43,7 @@ QString shellItemPath(IShellItem* item) {
 // 自定义按钮的点击事件来自单独的 IFileDialogControlEvents，所以两个事件接口都要实现。
 class FolderPickEvents : public IFileDialogEvents, public IFileDialogControlEvents {
 public:
-    explicit FolderPickEvents(IFileDialog* dialog) : dialog_(dialog), ref_(1) {
+    explicit FolderPickEvents(IFileDialog* dialog, HWND owner) : dialog_(dialog), owner_(owner), ref_(1) {
         if (dialog_ != nullptr) {
             dialog_->AddRef();
         }
@@ -96,6 +107,16 @@ public:
             // 没有可识别的选中项（例如用户只是在文件名框里敲了路径回车）：交给对话框默认行为。
             return S_OK;
         }
+
+        // 选中的是文件夹（或文件所在目录）里没有 PNG 时：提示并留在对话框里。
+        const QFileInfo info(chosen);
+        const QString candidate_dir = info.isDir() ? info.absoluteFilePath() : info.absolutePath();
+        if (!folderHasPng(candidate_dir)) {
+            chosen.clear();
+            showNoPngMessage();
+            return S_FALSE; // 不关闭对话框
+        }
+
         pfd->Close(S_OK);
         return S_FALSE; // 阻止默认的「关闭并返回」/「进入文件夹」
     }
@@ -123,9 +144,15 @@ public:
         if (dwIDCtl == kPickCurrentFolderButton && dialog_ != nullptr) {
             IShellItem* folder = nullptr;
             if (SUCCEEDED(dialog_->GetFolder(&folder)) && folder != nullptr) {
-                chosen = shellItemPath(folder);
+                const QString candidate = shellItemPath(folder);
                 folder->Release();
-                dialog_->Close(S_OK);
+                if (!candidate.isEmpty() && folderHasPng(candidate)) {
+                    chosen = candidate;
+                    dialog_->Close(S_OK);
+                } else {
+                    // 当前目录里没有 PNG：提示并保持对话框打开，用户可继续选。
+                    showNoPngMessage();
+                }
             }
         }
         return S_OK;
@@ -152,7 +179,13 @@ private:
         }
     }
 
+    void showNoPngMessage() const {
+        HWND owner = owner_ != nullptr ? owner_ : GetActiveWindow();
+        MessageBoxW(owner, L"这个文件夹里没有 PNG 图片。", L"没有 PNG", MB_OK | MB_ICONINFORMATION);
+    }
+
     IFileDialog* dialog_;
+    HWND owner_;
     LONG ref_;
 };
 
@@ -202,7 +235,7 @@ QString pickFolderShowingPngFiles(const QString& title, const QString& start_dir
             }
         }
 
-        auto* events = new FolderPickEvents(dialog);
+        auto* events = new FolderPickEvents(dialog, reinterpret_cast<HWND>(owner_hwnd));
         DWORD cookie = 0;
         const bool advised = SUCCEEDED(dialog->Advise(events, &cookie));
 
