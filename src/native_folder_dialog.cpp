@@ -15,6 +15,8 @@ namespace sprite_sheet_gen {
 
 namespace {
 
+constexpr DWORD kPickCurrentFolderButton = 1001;
+
 QString shellItemPath(IShellItem* item) {
     PWSTR raw = nullptr;
     QString result;
@@ -27,9 +29,14 @@ QString shellItemPath(IShellItem* item) {
 
 // 拦截「选择文件夹」点击：把当前选中项（文件夹 → 其本身；文件 → 所在目录）记下来并直接关闭对话框，
 // 避免默认行为（在打开文件对话框里对文件夹点确定 = 进入该文件夹）。
-class FolderPickEvents : public IFileDialogEvents {
+// 自定义按钮的点击事件来自单独的 IFileDialogControlEvents，所以两个事件接口都要实现。
+class FolderPickEvents : public IFileDialogEvents, public IFileDialogControlEvents {
 public:
-    FolderPickEvents() : ref_(1) {}
+    explicit FolderPickEvents(IFileDialog* dialog) : dialog_(dialog), ref_(1) {
+        if (dialog_ != nullptr) {
+            dialog_->AddRef();
+        }
+    }
 
     QString chosen;
 
@@ -39,6 +46,11 @@ public:
         }
         if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_IFileDialogEvents)) {
             *ppv = static_cast<IFileDialogEvents*>(this);
+            AddRef();
+            return S_OK;
+        }
+        if (IsEqualIID(riid, IID_IFileDialogControlEvents)) {
+            *ppv = static_cast<IFileDialogControlEvents*>(this);
             AddRef();
             return S_OK;
         }
@@ -104,12 +116,43 @@ public:
     HRESULT STDMETHODCALLTYPE OnTypeChange(IFileDialog* /*pfd*/) override {
         return S_OK;
     }
+
+    // —— IFileDialogControlEvents：自定义「选择文件夹」按钮 ——
+    // 把当前正在浏览的目录作为结果返回（不依赖列表里的选中项）。
+    HRESULT STDMETHODCALLTYPE OnButtonClicked(IFileDialogCustomize* /*pfdc*/, DWORD dwIDCtl) override {
+        if (dwIDCtl == kPickCurrentFolderButton && dialog_ != nullptr) {
+            IShellItem* folder = nullptr;
+            if (SUCCEEDED(dialog_->GetFolder(&folder)) && folder != nullptr) {
+                chosen = shellItemPath(folder);
+                folder->Release();
+                dialog_->Close(S_OK);
+            }
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE OnItemSelected(IFileDialogCustomize* /*pfdc*/, DWORD /*dwIDCtl*/, DWORD /*dwIDItem*/) override {
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnCheckButtonToggled(IFileDialogCustomize* /*pfdc*/, DWORD /*dwIDCtl*/, WINBOOL /*bChecked*/) override {
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnControlActivating(IFileDialogCustomize* /*pfdc*/, DWORD /*dwIDCtl*/) override {
+        return S_OK;
+    }
     HRESULT STDMETHODCALLTYPE OnOverwrite(IFileDialog* /*pfd*/, IShellItem* /*psi*/,
                                          FDE_OVERWRITE_RESPONSE* /*pResponse*/) override {
         return S_OK;
     }
 
 private:
+    ~FolderPickEvents() {
+        if (dialog_ != nullptr) {
+            dialog_->Release();
+        }
+    }
+
+    IFileDialog* dialog_;
     LONG ref_;
 };
 
@@ -132,7 +175,17 @@ QString pickFolderShowingPngFiles(const QString& title, const QString& start_dir
             dialog->SetOptions(options);
         }
         dialog->SetTitle(title.toStdWString().c_str());
-        dialog->SetOkButtonLabel(QStringLiteral("选择文件夹").toStdWString().c_str());
+
+        // 自定义按钮「选择文件夹」：点文件夹/确定会进入该目录（Windows 默认），
+        // 进去看到 PNG 后点这个按钮即把当前目录作为结果返回。
+        IFileDialogCustomize* customize = nullptr;
+        if (SUCCEEDED(dialog->QueryInterface(IID_IFileDialogCustomize, reinterpret_cast<void**>(&customize))) &&
+            customize != nullptr) {
+            customize->StartVisualGroup(2, L"");
+            customize->AddPushButton(kPickCurrentFolderButton, L"选择文件夹");
+            customize->EndVisualGroup();
+            customize->Release();
+        }
 
         const COMDLG_FILTERSPEC spec[] = {{L"PNG 图片", L"*.png"}};
         dialog->SetFileTypes(1, spec);
@@ -149,7 +202,7 @@ QString pickFolderShowingPngFiles(const QString& title, const QString& start_dir
             }
         }
 
-        auto* events = new FolderPickEvents();
+        auto* events = new FolderPickEvents(dialog);
         DWORD cookie = 0;
         const bool advised = SUCCEEDED(dialog->Advise(events, &cookie));
 
