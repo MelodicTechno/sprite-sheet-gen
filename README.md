@@ -104,6 +104,26 @@ scripts/run.bat qt-release   # Qt 6 / MinGW release
 导入时文件名按自然序排序（数字段按数值：`frame_2.png` 在 `frame_10.png` 前，大小写不敏感）。
 当前不导出帧矩形 JSON 元数据，也不支持像素级自由摆放/非 PNG 格式。
 
+## 打包发布
+
+```bat
+scripts\package.bat            :: 默认 qt-release：配置 + 构建 + 打包 zip
+scripts\package.bat qt-debug   :: 用 qt-debug 产物打包（一般只需 qt-release）
+```
+
+等价手工命令：
+
+```bat
+cmake --preset qt-release
+cmake --build --preset qt-release
+cmake --build --preset qt-release --target package
+```
+
+产物：`build\qt-release\dist\sprite-sheet-gen-0.1.0-win64.zip`（版本号取 `project(... VERSION ...)`）。
+zip 里是一个 `sprite-sheet-gen\` 文件夹，包含 `sprite-sheet-gen.exe`、Qt 运行时 DLL（`Qt6Core.dll` / `Qt6Gui.dll` /
+`Qt6Widgets.dll` 等）、`platforms\qwindows.dll` 等插件目录，以及 MinGW 运行时 DLL（`libstdc++-6.dll` 等）。
+解压后直接双击 `sprite-sheet-gen\sprite-sheet-gen.exe` 即可运行，不需要安装 Qt 或配置 `PATH`。
+
 ## 编辑器 / clangd
 
 配置与构建后会在项目根目录生成 `compile_commands.json` 供 clangd 使用。

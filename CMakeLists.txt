@@ -105,6 +105,29 @@ if(SPRITE_SHEET_GEN_WITH_QT)
         else()
             message(WARNING "windeployqt not found under ${QT_ROOT}/bin; the executable will need Qt's bin directory on PATH")
         endif()
+
+        # 打包：把 exe 与已部署的运行时装进 dist/sprite-sheet-gen/，再压成 win64 zip。
+        if(SPRITE_SHEET_GEN_WINDEPLOYQT)
+            set(SPRITE_SHEET_GEN_DIST_DIR "${CMAKE_BINARY_DIR}/dist")
+            set(SPRITE_SHEET_GEN_STAGE_DIR "${SPRITE_SHEET_GEN_DIST_DIR}/sprite-sheet-gen")
+            set(SPRITE_SHEET_GEN_ZIP "${SPRITE_SHEET_GEN_DIST_DIR}/sprite-sheet-gen-${PROJECT_VERSION}-win64.zip")
+            add_custom_target(package
+                COMMAND "${CMAKE_COMMAND}" -E rm -rf "${SPRITE_SHEET_GEN_STAGE_DIR}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${SPRITE_SHEET_GEN_STAGE_DIR}"
+                COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:sprite-sheet-gen>" "${SPRITE_SHEET_GEN_STAGE_DIR}/"
+                COMMAND "${SPRITE_SHEET_GEN_WINDEPLOYQT}"
+                    --no-translations
+                    --compiler-runtime
+                    "${SPRITE_SHEET_GEN_STAGE_DIR}/$<TARGET_FILE_NAME:sprite-sheet-gen>"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${SPRITE_SHEET_GEN_DIST_DIR}"
+                COMMAND "${CMAKE_COMMAND}" -E rm -f "${SPRITE_SHEET_GEN_ZIP}"
+                COMMAND "${CMAKE_COMMAND}" -E chdir "${SPRITE_SHEET_GEN_DIST_DIR}"
+                    "${CMAKE_COMMAND}" -E tar cf "${SPRITE_SHEET_GEN_ZIP}" --format=zip -- sprite-sheet-gen
+                DEPENDS sprite-sheet-gen
+                COMMENT "Package release zip: ${SPRITE_SHEET_GEN_ZIP}"
+                VERBATIM
+            )
+        endif()
     endif()
 else()
     target_compile_definitions(sprite-sheet-gen PRIVATE SPRITE_SHEET_GEN_WITH_QT=0)
