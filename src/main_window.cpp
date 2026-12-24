@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "folder_picker_dialog.hpp"
+#include "native_folder_dialog.hpp"
 #include "sheet_preview_widget.hpp"
 #include "sprite-sheet-gen/version.hpp"
 #include "spritesheet/compose.hpp"
@@ -119,11 +119,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void MainWindow::openFolder() {
-    FolderPickerDialog picker(savedDir(kImportDirKey), this);
-    if (picker.exec() != QDialog::Accepted) {
-        return;
-    }
-    const QString folder = picker.selectedDirectory();
+    const QString folder = pickFolderShowingPngFiles(
+        QStringLiteral("选择包含 PNG 的文件夹"), savedDir(kImportDirKey),
+        reinterpret_cast<void*>(winId()));
     if (folder.isEmpty()) {
         return;
     }

@@ -42,8 +42,8 @@ if(SPRITE_SHEET_GEN_WITH_QT)
         src/main_window.cpp
         src/sheet_preview_widget.hpp
         src/sheet_preview_widget.cpp
-        src/folder_picker_dialog.hpp
-        src/folder_picker_dialog.cpp
+        src/native_folder_dialog.hpp
+        src/native_folder_dialog.cpp
         src/spritesheet/compose.hpp
         src/spritesheet/compose.cpp
     )
@@ -86,6 +86,11 @@ if(SPRITE_SHEET_GEN_WITH_QT)
         Qt6::Widgets
     )
     target_compile_definitions(sprite-sheet-gen PRIVATE SPRITE_SHEET_GEN_WITH_QT=1)
+
+    if(WIN32)
+        # native_folder_dialog.cpp 用到 IFileOpenDialog / SHCreateItemFromParsingName。
+        target_link_libraries(sprite-sheet-gen PRIVATE ole32 shell32 uuid)
+    endif()
 
     # 把 Qt 运行时（DLL + platforms 插件）与 MinGW 运行时拷到 exe 旁，
     # 这样可直接运行 build/<qt-preset>/sprite-sheet-gen.exe，无需先在 PATH 里加 Qt 的 bin。

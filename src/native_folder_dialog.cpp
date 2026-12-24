@@ -1,0 +1,197 @@
+#include "native_folder_dialog.hpp"
+
+#include <QDir>
+#include <QFileInfo>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <objbase.h>
+#include <shobjidl.h>
+#endif
+
+namespace sprite_sheet_gen {
+
+#ifdef Q_OS_WIN
+
+namespace {
+
+QString shellItemPath(IShellItem* item) {
+    PWSTR raw = nullptr;
+    QString result;
+    if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &raw)) && raw != nullptr) {
+        result = QString::fromWCharArray(raw);
+        CoTaskMemFree(raw);
+    }
+    return result;
+}
+
+// 拦截「选择文件夹」点击：把当前选中项（文件夹 → 其本身；文件 → 所在目录）记下来并直接关闭对话框，
+// 避免默认行为（在打开文件对话框里对文件夹点确定 = 进入该文件夹）。
+class FolderPickEvents : public IFileDialogEvents {
+public:
+    FolderPickEvents() : ref_(1) {}
+
+    QString chosen;
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (ppv == nullptr) {
+            return E_POINTER;
+        }
+        if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_IFileDialogEvents)) {
+            *ppv = static_cast<IFileDialogEvents*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return static_cast<ULONG>(InterlockedIncrement(&ref_));
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG remaining = static_cast<ULONG>(InterlockedDecrement(&ref_));
+        if (remaining == 0) {
+            delete this;
+        }
+        return remaining;
+    }
+
+    HRESULT STDMETHODCALLTYPE OnFileOk(IFileDialog* pfd) override {
+        chosen.clear();
+
+        IFileOpenDialog* open_dialog = nullptr;
+        if (SUCCEEDED(pfd->QueryInterface(IID_IFileOpenDialog, reinterpret_cast<void**>(&open_dialog))) &&
+            open_dialog != nullptr) {
+            IShellItemArray* items = nullptr;
+            if (SUCCEEDED(open_dialog->GetSelectedItems(&items)) && items != nullptr) {
+                DWORD count = 0;
+                items->GetCount(&count);
+                if (count >= 1) {
+                    IShellItem* item = nullptr;
+                    if (SUCCEEDED(items->GetItemAt(0, &item)) && item != nullptr) {
+                        chosen = shellItemPath(item);
+                        item->Release();
+                    }
+                }
+                items->Release();
+            }
+            open_dialog->Release();
+        }
+
+        if (chosen.isEmpty()) {
+            // 没有可识别的选中项（例如用户只是在文件名框里敲了路径回车）：交给对话框默认行为。
+            return S_OK;
+        }
+        pfd->Close(S_OK);
+        return S_FALSE; // 阻止默认的「关闭并返回」/「进入文件夹」
+    }
+
+    HRESULT STDMETHODCALLTYPE OnFolderChanging(IFileDialog* /*pfd*/, IShellItem* /*psiFolder*/) override {
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnFolderChange(IFileDialog* /*pfd*/) override {
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnSelectionChange(IFileDialog* /*pfd*/) override {
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnShareViolation(IFileDialog* /*pfd*/, IShellItem* /*psi*/,
+                                               FDE_SHAREVIOLATION_RESPONSE* /*pResponse*/) override {
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnTypeChange(IFileDialog* /*pfd*/) override {
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnOverwrite(IFileDialog* /*pfd*/, IShellItem* /*psi*/,
+                                         FDE_OVERWRITE_RESPONSE* /*pResponse*/) override {
+        return S_OK;
+    }
+
+private:
+    LONG ref_;
+};
+
+} // namespace
+
+QString pickFolderShowingPngFiles(const QString& title, const QString& start_dir, void* owner_hwnd) {
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool need_uninit = SUCCEEDED(init);
+
+    QString folder;
+
+    IFileOpenDialog* dialog = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_IFileOpenDialog,
+                                   reinterpret_cast<void**>(&dialog))) &&
+        dialog != nullptr) {
+        DWORD options = 0;
+        if (SUCCEEDED(dialog->GetOptions(&options))) {
+            // 故意不加 FOS_PICKFOLDERS：让文件夹里的 PNG 文件可见。
+            options = (options | FOS_FORCEFILESYSTEM) & ~FOS_PICKFOLDERS;
+            dialog->SetOptions(options);
+        }
+        dialog->SetTitle(title.toStdWString().c_str());
+        dialog->SetOkButtonLabel(QStringLiteral("选择文件夹").toStdWString().c_str());
+
+        const COMDLG_FILTERSPEC spec[] = {{L"PNG 图片", L"*.png"}};
+        dialog->SetFileTypes(1, spec);
+        dialog->SetFileTypeIndex(1);
+
+        if (!start_dir.isEmpty()) {
+            IShellItem* start_item = nullptr;
+            const QString native_start = QDir::toNativeSeparators(start_dir);
+            if (SUCCEEDED(SHCreateItemFromParsingName(native_start.toStdWString().c_str(), nullptr,
+                                                      IID_IShellItem, reinterpret_cast<void**>(&start_item))) &&
+                start_item != nullptr) {
+                dialog->SetFolder(start_item);
+                start_item->Release();
+            }
+        }
+
+        auto* events = new FolderPickEvents();
+        DWORD cookie = 0;
+        const bool advised = SUCCEEDED(dialog->Advise(events, &cookie));
+
+        const HRESULT shown = dialog->Show(reinterpret_cast<HWND>(owner_hwnd));
+
+        if (advised) {
+            dialog->Unadvise(cookie);
+        }
+
+        folder = events->chosen;
+        if (folder.isEmpty() && SUCCEEDED(shown)) {
+            IShellItem* result = nullptr;
+            if (SUCCEEDED(dialog->GetResult(&result)) && result != nullptr) {
+                folder = shellItemPath(result);
+                result->Release();
+            }
+        }
+
+        dialog->Release();
+        events->Release();
+    }
+
+    if (need_uninit) {
+        CoUninitialize();
+    }
+
+    if (folder.isEmpty()) {
+        return {};
+    }
+    const QFileInfo info(folder);
+    if (info.isDir()) {
+        return info.absoluteFilePath();
+    }
+    return info.absolutePath();
+}
+
+#else
+
+QString pickFolderShowingPngFiles(const QString& /*title*/, const QString& /*start_dir*/, void* /*owner_hwnd*/) {
+    return {};
+}
+
+#endif
+
+} // namespace sprite_sheet_gen
