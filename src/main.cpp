@@ -1,21 +1,14 @@
 #if SPRITE_SHEET_GEN_WITH_QT
 
 #include <QApplication>
-#include <QLabel>
-#include <QString>
 
-#include "sprite-sheet-gen/version.hpp"
+#include "main_window.hpp"
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
 
-    const QString version_text =
-        QStringLiteral("sprite-sheet-gen ") + QString::fromUtf8(sprite_sheet_gen::kVersion);
-    QLabel version(version_text);
-    version.setWindowTitle(version_text);
-    version.setAlignment(Qt::AlignCenter);
-    version.resize(320, 120);
-    version.show();
+    sprite_sheet_gen::MainWindow window;
+    window.show();
 
     return app.exec();
 }

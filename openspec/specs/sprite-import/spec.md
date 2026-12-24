@@ -1,0 +1,56 @@
+# sprite-import Specification
+
+## Purpose
+
+从用户选择的文件夹导入 PNG 精灵图并确定统一单元格尺寸，为后续网格排布和导出提供一致、可预期的输入。
+
+## Requirements
+
+### Requirement: Import PNG files from a chosen folder
+
+When the user picks a folder, the application SHALL load every `.png` file located directly in that folder
+(non-recursive, extension matched case-insensitively) and SHALL ignore all other files.
+
+#### Scenario: Folder with PNGs and other files
+- **WHEN** the user chooses a folder containing several `.png` files and other files (e.g. `.txt`, `.jpg`)
+- **THEN** all `.png` files are imported and the non-PNG files are ignored
+
+#### Scenario: Uppercase extension
+- **WHEN** the folder contains files named with an uppercase extension such as `hero.PNG`
+- **THEN** those files are imported as PNG images
+
+#### Scenario: Folder without PNG files
+- **WHEN** the user chooses a folder that contains no `.png` files
+- **THEN** the application reports that there is nothing to import and leaves the current sprite list unchanged
+
+### Requirement: Deterministic import order
+
+Imported sprites SHALL be ordered by file name in ascending order so that repeated imports of the same
+folder produce the same initial arrangement.
+
+#### Scenario: Same folder imported twice
+- **WHEN** the same folder is imported twice in a row
+- **THEN** both imports produce the same sprite order
+
+### Requirement: Unified cell determined by the smallest image
+
+The cell size SHALL be the smallest width and smallest height among all imported images. Sprites whose
+width or height exceeds the cell size SHALL be center-cropped to the cell; images equal to the cell size
+SHALL be used unchanged.
+
+#### Scenario: All images share the same size
+- **WHEN** every imported image is 64x64 pixels
+- **THEN** the cell size is 64x64 and no image is cropped
+
+#### Scenario: Mixed image sizes
+- **WHEN** the imported images include a 64x64 image and a 128x128 image
+- **THEN** the cell size is 64x64 and the 128x128 image is center-cropped to 64x64 for layout and export
+
+### Requirement: Unreadable images are skipped with feedback
+
+If a `.png` file cannot be decoded as an image, the application SHALL skip that file, SHALL report which file
+failed, and SHALL still import the remaining files.
+
+#### Scenario: One corrupt PNG among good ones
+- **WHEN** the folder contains three valid PNGs and one corrupt `.png` file
+- **THEN** the three valid images are imported and a message identifies the skipped file

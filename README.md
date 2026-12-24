@@ -77,6 +77,24 @@ scripts/run.bat qt-release   # Qt 6 / MinGW release
 `run.bat` 会在启动前把 `%QT_ROOT%\bin`（缺省 `E:\qt\6.10.2\mingw_64\bin`）和
 `E:\qt\Tools\mingw1310_64\bin` 前插到当前进程的 `PATH`，所以无需把这些目录加进系统 PATH。
 
+## 使用
+
+工具是一个傻瓜式的 spritesheet 拼图器（仅 Qt 构建，即 `qt-debug` / `qt-release` preset）：
+
+1. `scripts\build.bat qt-debug` 然后 `scripts\run.bat qt-debug` 启动工具窗口。
+2. 点「打开文件夹」选择装有 PNG 的文件夹：只读取该层目录下全部 `.png`（非递归，扩展名不区分大小写），
+   其他文件忽略；无法读取的 PNG 会被跳过并在弹窗里列出；按文件名升序导入。
+3. 统一单元格取所有图片里的**最小宽/高**，比单元格大的图**居中裁切**；尺寸一致的 2 的幂正方形不受影响。
+4. 预览区显示拼好的 spritesheet：**零 padding**，相邻 sprite 紧贴；默认列数为 `ceil(sqrt(数量))`，
+   工具栏的「列数」微调框可随时调整（范围 1 到图片数量），预览立即重排。
+5. 鼠标左键按住某个 sprite 拖到另一格后松手即重排（插入语义：中间 sprite 顺次让位），
+   松手自动吸附回网格；拖到网格外或按 `Esc` 取消本次拖动。
+6. 点「导出」→ 选文件夹并填写文件名（默认 `spritesheet.png`，未写后缀时自动补 `.png`）；
+   同名文件已存在时会先确认覆盖。导出结果与当前预览的排列、列数完全一致。
+   未导入任何图片时「导出」按钮禁用。
+
+当前不导出帧矩形 JSON 元数据，也不支持像素级自由摆放/非 PNG 格式。
+
 ## 编辑器 / clangd
 
 配置与构建后会在项目根目录生成 `compile_commands.json` 供 clangd 使用。

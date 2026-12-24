@@ -38,8 +38,17 @@ if(SPRITE_SHEET_GEN_WITH_QT)
     # Qt 目标：qt_add_executable 会接手入口点（Qt6::EntryPoint）等 Qt 相关细节。
     qt_add_executable(sprite-sheet-gen
         src/main.cpp
+        src/main_window.hpp
+        src/main_window.cpp
+        src/sheet_preview_widget.hpp
+        src/sheet_preview_widget.cpp
+        src/spritesheet/compose.hpp
+        src/spritesheet/compose.cpp
     )
-    set_target_properties(sprite-sheet-gen PROPERTIES WIN32_EXECUTABLE TRUE)
+    set_target_properties(sprite-sheet-gen PROPERTIES
+        WIN32_EXECUTABLE TRUE
+        AUTOMOC ON
+    )
 else()
     add_executable(sprite-sheet-gen
         src/main.cpp
