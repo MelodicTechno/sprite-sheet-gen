@@ -17,6 +17,8 @@ public:
     explicit SheetPreviewWidget(QWidget* parent = nullptr);
 
     void setSprites(const QVector<QImage>& cells, int columns);
+    // 预览缩放系数（1.0 = 100%）；只影响显示，不影响重排的格位语义。
+    void setScale(double scale);
     QSize sizeHint() const override;
 
 signals:
@@ -38,6 +40,7 @@ private:
 
     QVector<QImage> cells_;
     int columns_ = 1;
+    double scale_ = 1.0;
 
     int drag_from_ = -1;
     bool dragging_ = false;

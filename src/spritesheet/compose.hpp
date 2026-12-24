@@ -2,6 +2,7 @@
 
 #include <QImage>
 #include <QSize>
+#include <QStringList>
 #include <QVector>
 
 namespace sprite_sheet_gen {
@@ -21,5 +22,8 @@ QImage composeSheet(const QVector<QImage>& cells, int columns);
 
 // 插入语义的重排：把 from 处的元素取出并插到 to 处（等价 QList::move）。
 void reorder(QVector<QImage>& cells, int from, int to);
+
+// 把文件名按自然序排序（数字段按数值比较，大小写不敏感）：frame_2.png 在 frame_10.png 前。
+QStringList sortPngNamesNaturally(const QStringList& file_names);
 
 } // namespace sprite_sheet_gen

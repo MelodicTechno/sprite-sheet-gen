@@ -20,13 +20,24 @@ void SheetPreviewWidget::setSprites(const QVector<QImage>& cells, int columns) {
     columns_ = std::clamp(columns, 1, std::max(1, static_cast<int>(cells_.size())));
     drag_from_ = -1;
     dragging_ = false;
-    resize(sheetSize());
+    resize(sizeHint());
+    updateGeometry();
+    update();
+}
+
+void SheetPreviewWidget::setScale(double scale) {
+    scale_ = std::clamp(scale, 0.05, 16.0);
+    resize(sizeHint());
     updateGeometry();
     update();
 }
 
 QSize SheetPreviewWidget::sizeHint() const {
-    return sheetSize();
+    const QSize sheet = sheetSize();
+    if (sheet.isEmpty()) {
+        return {};
+    }
+    return QSize(static_cast<int>(sheet.width() * scale_), static_cast<int>(sheet.height() * scale_));
 }
 
 QSize SheetPreviewWidget::cellSize() const {
@@ -72,6 +83,8 @@ void SheetPreviewWidget::paintEvent(QPaintEvent* /*event*/) {
         return;
     }
     QPainter painter(this);
+    painter.scale(scale_, scale_);
+
     const QSize sheet = sheetSize();
     painter.fillRect(QRect(QPoint(0, 0), sheet), QColor(60, 60, 60));
 
@@ -103,7 +116,7 @@ void SheetPreviewWidget::mousePressEvent(QMouseEvent* event) {
         QWidget::mousePressEvent(event);
         return;
     }
-    const QPoint pos = event->position().toPoint();
+    const QPoint pos = (event->position() / scale_).toPoint();
     const int index = gridIndexAt(pos);
     if (index < 0 || index >= cells_.size()) {
         QWidget::mousePressEvent(event);
@@ -122,7 +135,7 @@ void SheetPreviewWidget::mouseMoveEvent(QMouseEvent* event) {
         QWidget::mouseMoveEvent(event);
         return;
     }
-    const QPoint pos = event->position().toPoint();
+    const QPoint pos = (event->position() / scale_).toPoint();
     if (!dragging_ && (pos - press_pos_).manhattanLength() >= QApplication::startDragDistance()) {
         dragging_ = true;
     }
@@ -139,7 +152,7 @@ void SheetPreviewWidget::mouseReleaseEvent(QMouseEvent* event) {
         return;
     }
     if (dragging_) {
-        const int target = gridIndexAt(event->position().toPoint());
+        const int target = gridIndexAt((event->position() / scale_).toPoint());
         if (target >= 0) {
             const int clamped = std::min(target, static_cast<int>(cells_.size()) - 1);
             if (clamped != drag_from_) {

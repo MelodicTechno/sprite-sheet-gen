@@ -1,5 +1,6 @@
 #include "compose.hpp"
 
+#include <QCollator>
 #include <QPainter>
 #include <QRect>
 #include <QtGlobal>
@@ -64,6 +65,22 @@ void reorder(QVector<QImage>& cells, int from, int to) {
         return;
     }
     cells.move(from, to);
+}
+
+QStringList sortPngNamesNaturally(const QStringList& file_names) {
+    QStringList sorted = file_names;
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(sorted.begin(), sorted.end(), [&collator](const QString& a, const QString& b) {
+        const int result = collator.compare(a, b);
+        if (result != 0) {
+            return result < 0;
+        }
+        // 自然序判定相等时退回普通字符串序，保证结果确定。
+        return a < b;
+    });
+    return sorted;
 }
 
 } // namespace sprite_sheet_gen

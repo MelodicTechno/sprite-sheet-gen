@@ -42,6 +42,8 @@ if(SPRITE_SHEET_GEN_WITH_QT)
         src/main_window.cpp
         src/sheet_preview_widget.hpp
         src/sheet_preview_widget.cpp
+        src/folder_picker_dialog.hpp
+        src/folder_picker_dialog.cpp
         src/spritesheet/compose.hpp
         src/spritesheet/compose.cpp
     )
@@ -84,6 +86,26 @@ if(SPRITE_SHEET_GEN_WITH_QT)
         Qt6::Widgets
     )
     target_compile_definitions(sprite-sheet-gen PRIVATE SPRITE_SHEET_GEN_WITH_QT=1)
+
+    # 把 Qt 运行时（DLL + platforms 插件）与 MinGW 运行时拷到 exe 旁，
+    # 这样可直接运行 build/<qt-preset>/sprite-sheet-gen.exe，无需先在 PATH 里加 Qt 的 bin。
+    if(WIN32)
+        find_program(SPRITE_SHEET_GEN_WINDEPLOYQT windeployqt HINTS "${QT_ROOT}/bin" NO_DEFAULT_PATH)
+        if(SPRITE_SHEET_GEN_WINDEPLOYQT)
+            # 不传 --debug/--release：让 windeployqt 自己探测 exe（官方 MinGW Qt 只有 release 插件，
+            # 显式传 --debug 会因找不到 debug 平台插件而失败）。
+            add_custom_command(TARGET sprite-sheet-gen POST_BUILD
+                COMMAND "${SPRITE_SHEET_GEN_WINDEPLOYQT}"
+                    --no-translations
+                    --compiler-runtime
+                    "$<TARGET_FILE:sprite-sheet-gen>"
+                COMMENT "Deploy Qt runtime next to sprite-sheet-gen.exe"
+                VERBATIM
+            )
+        else()
+            message(WARNING "windeployqt not found under ${QT_ROOT}/bin; the executable will need Qt's bin directory on PATH")
+        endif()
+    endif()
 else()
     target_compile_definitions(sprite-sheet-gen PRIVATE SPRITE_SHEET_GEN_WITH_QT=0)
 endif()

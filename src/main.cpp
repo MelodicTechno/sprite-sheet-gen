@@ -1,11 +1,14 @@
 #if SPRITE_SHEET_GEN_WITH_QT
 
 #include <QApplication>
+#include <QCoreApplication>
 
 #include "main_window.hpp"
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("sprite-sheet-gen"));
+    QCoreApplication::setApplicationName(QStringLiteral("sprite-sheet-gen"));
 
     sprite_sheet_gen::MainWindow window;
     window.show();

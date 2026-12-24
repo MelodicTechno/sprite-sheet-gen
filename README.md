@@ -73,26 +73,35 @@ scripts/run.bat qt-release   # Qt 6 / MinGW release
 ```
 
 运行脚本不会自动构建：可执行文件不存在时会提示先执行构建。
-`qt-*` 产物依赖 `Qt6Core.dll` / `Qt6Gui.dll` / `Qt6Widgets.dll` 与 MinGW 运行时 DLL，
-`run.bat` 会在启动前把 `%QT_ROOT%\bin`（缺省 `E:\qt\6.10.2\mingw_64\bin`）和
-`E:\qt\Tools\mingw1310_64\bin` 前插到当前进程的 `PATH`，所以无需把这些目录加进系统 PATH。
+`qt-*` preset 构建时会用 `windeployqt --compiler-runtime` 把 Qt 运行时（`Qt6Core.dll` 等 + `platforms\qwindows.dll`）
+与 MinGW 运行时拷到 exe 旁，所以 `build\qt-debug\sprite-sheet-gen.exe` / `build\qt-release\sprite-sheet-gen.exe`
+**可直接运行**（双击或在任意 cmd/ PowerShell 里跑），不要求 Qt 的 `bin` 在 `PATH` 里。
+`run.bat` 仍可用（它也会把 `%QT_ROOT%\bin`（缺省 `E:\qt\6.10.2\mingw_64\bin`）和
+`E:\qt\Tools\mingw1310_64\bin` 前插到当前进程的 `PATH`）。
 
 ## 使用
 
 工具是一个傻瓜式的 spritesheet 拼图器（仅 Qt 构建，即 `qt-debug` / `qt-release` preset）：
 
 1. `scripts\build.bat qt-debug` 然后 `scripts\run.bat qt-debug` 启动工具窗口。
-2. 点「打开文件夹」选择装有 PNG 的文件夹：只读取该层目录下全部 `.png`（非递归，扩展名不区分大小写），
-   其他文件忽略；无法读取的 PNG 会被跳过并在弹窗里列出；按文件名升序导入。
+2. 点「打开文件夹」弹出带预览的文件夹选择器：左侧列子文件夹（双击进入，或点「上一级」返回），右侧网格显示
+   当前目录里的 PNG 缩略图与文件名，底部标注「N 张 PNG」；点「选择此文件夹」导入，「取消」保持当前内容不变。
+   导入只读取该层目录下全部 `.png`（非递归，扩展名不区分大小写），
+   其他文件忽略；无法读取的 PNG 会被跳过并在弹窗里列出；按文件名自然序导入。
 3. 统一单元格取所有图片里的**最小宽/高**，比单元格大的图**居中裁切**；尺寸一致的 2 的幂正方形不受影响。
 4. 预览区显示拼好的 spritesheet：**零 padding**，相邻 sprite 紧贴；默认列数为 `ceil(sqrt(数量))`，
    工具栏的「列数」微调框可随时调整（范围 1 到图片数量），预览立即重排。
 5. 鼠标左键按住某个 sprite 拖到另一格后松手即重排（插入语义：中间 sprite 顺次让位），
    松手自动吸附回网格；拖到网格外或按 `Esc` 取消本次拖动。
-6. 点「导出」→ 选文件夹并填写文件名（默认 `spritesheet.png`，未写后缀时自动补 `.png`）；
+   工具栏「撤销」/「重做」（`Ctrl+Z` / `Ctrl+Y`）可回退或重放重排与列数修改；重新导入文件夹会清空历史。
+6. 状态栏右侧显示当前信息：`<帧数> 帧 · <宽>×<高>`；工具栏「缩放」支持 `适应窗口`（默认，不超过 100%）、
+   `50%`、`100%`、`200%`，缩放只影响显示，拖动重排在任意缩放下都按同一格位生效。
+7. 点「导出」→ 选文件夹并填写文件名（默认 `spritesheet.png`，未写后缀时自动补 `.png`）；
    同名文件已存在时会先确认覆盖。导出结果与当前预览的排列、列数完全一致。
    未导入任何图片时「导出」按钮禁用。
+8. 导入与导出对话框会记住上次使用的目录（`QSettings`，存在用户配置中，重启后仍生效）。
 
+导入时文件名按自然序排序（数字段按数值：`frame_2.png` 在 `frame_10.png` 前，大小写不敏感）。
 当前不导出帧矩形 JSON 元数据，也不支持像素级自由摆放/非 PNG 格式。
 
 ## 编辑器 / clangd
