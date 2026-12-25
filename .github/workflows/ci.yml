@@ -68,7 +68,9 @@ jobs:
 
   build-clang-debug:
     name: Clang debug build (no Qt)
-    runs-on: windows-latest
+    # windows-latest (2025+) 的 MSVC 14.52 STL 要求 Clang >= 22，而镜像自带 LLVM 为 Clang 20，
+    # 会直接触发 yvals_core.h STL1000 静态断言；windows-2022 的 VS 17 + Clang 配套正常。
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
 

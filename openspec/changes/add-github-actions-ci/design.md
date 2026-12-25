@@ -27,7 +27,9 @@ toolchain 用 `$env{VCPKG_ROOT}`；`CMakeLists.txt` 用 `$ENV{QT_ROOT}` / 默认
 - `build-qt-release`（windows-latest）：checkout → 环境准备 → install-qt-action（`version: 6.10.2`、`arch: win64_mingw`、
   `tools: tools_mingw1310`、`cache: true`）→ 在脚本里令 `QT_ROOT=$env:QT_ROOT_DIR`、把 MinGW `bin` 加进 PATH →
   configure/build/package → `upload-artifact`（`if-no-files-found: error`）。
-- `build-clang-debug`（windows-latest）：checkout → 环境准备 → `cmake --preset debug` + build + 运行控制台 exe。
+- `build-clang-debug`（**windows-2022**）：checkout → 环境准备 → `cmake --preset debug` + build + 运行控制台 exe。
+  用 windows-2022 是因为 windows-latest 的 MSVC 14.52 STL 要求 Clang ≥ 22，而镜像自带 LLVM 是 Clang 20，
+  编译 `<iostream>` 会触发 STL1000 静态断言。
 - `release`（ubuntu-latest，`needs: build-qt-release`，`if: startsWith(github.ref, 'refs/tags/v')`）：
   `download-artifact` → `softprops/action-gh-release@v2` 上传 zip。
 - 备选：只在 tag 上构建（放弃：PR 验证是主要目的）。
