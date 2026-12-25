@@ -127,6 +127,19 @@ zip 里是一个 `sprite-sheet-gen\` 文件夹，包含 `sprite-sheet-gen.exe`�
 `Qt6Widgets.dll` 等）、`platforms\qwindows.dll` 等插件目录，以及 MinGW 运行时 DLL（`libstdc++-6.dll` 等）。
 解压后直接双击 `sprite-sheet-gen\sprite-sheet-gen.exe` 即可运行，不需要安装 Qt 或配置 `PATH`。
 
+## CI（GitHub Actions）
+
+`.github/workflows/ci.yml` 在 Windows runner 上跑三个作业：
+
+| 作业 | 内容 |
+|---|---|
+| `build-qt-release` | 用 `install-qt-action` 装 Qt 6.10.2（`win64_mingw`）+ `tools_mingw1310`，用 `qt-release` preset（编译器路径用 `-D` 覆盖成 CI 上的 MinGW）构建并 `--target package`，上传 artifact `sprite-sheet-gen-win64` |
+| `build-clang-debug` | 用 `debug` preset（Clang、无 Qt）构建并运行控制台版本 |
+| `release` | 推送 `v*` tag 时把上面的 zip 挂到 GitHub Release |
+
+触发：向 `main` 推送、开 PR、推送 `v*` tag、手动 `workflow_dispatch`。
+发版流程：改 `CMakeLists.txt` 的 `project(... VERSION x.y.z)` → 提交 → `git tag vX.Y.Z` → `git push --tags`。
+
 ## 编辑器 / clangd
 
 配置与构建后会在项目根目录生成 `compile_commands.json` 供 clangd 使用。
