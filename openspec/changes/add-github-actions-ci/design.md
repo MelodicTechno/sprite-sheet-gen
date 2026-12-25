@@ -20,9 +20,14 @@ toolchain 用 `$env{VCPKG_ROOT}`；`CMakeLists.txt` 用 `$ENV{QT_ROOT}` / 默认
 ### D2：工作流结构（`.github/workflows/ci.yml`）
 
 - 触发：`push`（`main`、tags `v*`）、`pull_request`、`workflow_dispatch`。
-- `build-qt-release`（windows-latest）：checkout → install-qt-action（`version: 6.10.2`、`arch: win64_mingw`、
-  `tools: tools_mingw1310`、`cache: true`）→ configure/build/package → `upload-artifact`（`if-no-files-found: error`）。
-- `build-clang-debug`（windows-latest）：checkout → `cmake --preset debug` + build + 运行控制台 exe。
+- 两个构建作业开头都有两个环境准备步骤（windows-latest 镜像上实测缺这两个，`cmake --preset` 会失败）：
+  - **Install Ninja**：`choco install ninja -y`（runner PATH 里没有 Ninja，preset 的 Ninja 生成器找不到）。
+  - **Prepare vcpkg**：依次试 `VCPKG_INSTALLATION_ROOT`、`C:\vcpkg`，都没有则 `git clone --depth 1` + `bootstrap-vcpkg.bat`
+    到 `$RUNNER_TEMP\vcpkg`，写进 `GITHUB_ENV` 的 `VCPKG_ROOT`（preset 的 toolchain 是 `$env{VCPKG_ROOT}/scripts/...`）。
+- `build-qt-release`（windows-latest）：checkout → 环境准备 → install-qt-action（`version: 6.10.2`、`arch: win64_mingw`、
+  `tools: tools_mingw1310`、`cache: true`）→ 在脚本里令 `QT_ROOT=$env:QT_ROOT_DIR`、把 MinGW `bin` 加进 PATH →
+  configure/build/package → `upload-artifact`（`if-no-files-found: error`）。
+- `build-clang-debug`（windows-latest）：checkout → 环境准备 → `cmake --preset debug` + build + 运行控制台 exe。
 - `release`（ubuntu-latest，`needs: build-qt-release`，`if: startsWith(github.ref, 'refs/tags/v')`）：
   `download-artifact` → `softprops/action-gh-release@v2` 上传 zip。
 - 备选：只在 tag 上构建（放弃：PR 验证是主要目的）。

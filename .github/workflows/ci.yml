@@ -14,6 +14,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Ninja
+        shell: pwsh
+        run: choco install ninja -y --no-progress
+
+      - name: Prepare vcpkg (preset toolchain needs VCPKG_ROOT)
+        shell: pwsh
+        run: |
+          $root = $null
+          foreach ($candidate in @($env:VCPKG_INSTALLATION_ROOT, 'C:\vcpkg')) {
+            if ($candidate -and (Test-Path (Join-Path $candidate 'scripts\buildsystems\vcpkg.cmake'))) { $root = $candidate; break }
+          }
+          if (-not $root) {
+            $root = Join-Path $env:RUNNER_TEMP 'vcpkg'
+            git clone --depth 1 https://github.com/microsoft/vcpkg $root
+            & (Join-Path $root 'bootstrap-vcpkg.bat') -disableMetrics
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$root"
+          Write-Host "VCPKG_ROOT=$root"
+
       - name: Install Qt 6 (mingw_64) and MinGW toolchain
         uses: jurplel/install-qt-action@v4
         with:
@@ -24,13 +43,13 @@ jobs:
 
       - name: Configure, build and package (qt-release)
         shell: pwsh
-        env:
-          QT_ROOT: ${{ env.QT_ROOT_DIR }}
-          VCPKG_ROOT: ${{ env.VCPKG_INSTALLATION_ROOT }}
         run: |
+          if (-not $env:QT_ROOT_DIR) { throw 'QT_ROOT_DIR is not set by install-qt-action' }
           $mingwBin = (Resolve-Path (Join-Path $env:QT_ROOT_DIR '..\..\Tools\mingw1310_64\bin')).Path
           if (-not (Test-Path (Join-Path $mingwBin 'g++.exe'))) { throw "MinGW g++ not found in $mingwBin" }
           $env:PATH = "$mingwBin;$env:PATH"
+          $env:QT_ROOT = $env:QT_ROOT_DIR
+          Add-Content -Path $env:GITHUB_ENV -Value "QT_ROOT=$env:QT_ROOT_DIR"
           Write-Host "QT_ROOT=$env:QT_ROOT"
           Write-Host "MinGW bin=$mingwBin"
           cmake --preset qt-release "-DCMAKE_CXX_COMPILER=$mingwBin/g++.exe" "-DCMAKE_C_COMPILER=$mingwBin/gcc.exe"
@@ -53,10 +72,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Ninja
+        shell: pwsh
+        run: choco install ninja -y --no-progress
+
+      - name: Prepare vcpkg (preset toolchain needs VCPKG_ROOT)
+        shell: pwsh
+        run: |
+          $root = $null
+          foreach ($candidate in @($env:VCPKG_INSTALLATION_ROOT, 'C:\vcpkg')) {
+            if ($candidate -and (Test-Path (Join-Path $candidate 'scripts\buildsystems\vcpkg.cmake'))) { $root = $candidate; break }
+          }
+          if (-not $root) {
+            $root = Join-Path $env:RUNNER_TEMP 'vcpkg'
+            git clone --depth 1 https://github.com/microsoft/vcpkg $root
+            & (Join-Path $root 'bootstrap-vcpkg.bat') -disableMetrics
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$root"
+          Write-Host "VCPKG_ROOT=$root"
+
       - name: Configure, build and run (debug, Clang, no Qt)
         shell: pwsh
-        env:
-          VCPKG_ROOT: ${{ env.VCPKG_INSTALLATION_ROOT }}
         run: |
           cmake --preset debug
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
