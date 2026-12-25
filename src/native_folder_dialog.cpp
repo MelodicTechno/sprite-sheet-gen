@@ -38,6 +38,44 @@ QString shellItemPath(IShellItem* item) {
     return result;
 }
 
+// 列表里当前选中项（第一项）的路径；没有选中项时返回空。
+QString selectedItemPath(IFileDialog* dialog) {
+    QString result;
+    IFileOpenDialog* open_dialog = nullptr;
+    if (dialog != nullptr &&
+        SUCCEEDED(dialog->QueryInterface(IID_IFileOpenDialog, reinterpret_cast<void**>(&open_dialog))) &&
+        open_dialog != nullptr) {
+        IShellItemArray* items = nullptr;
+        if (SUCCEEDED(open_dialog->GetSelectedItems(&items)) && items != nullptr) {
+            DWORD count = 0;
+            items->GetCount(&count);
+            if (count >= 1) {
+                IShellItem* item = nullptr;
+                if (SUCCEEDED(items->GetItemAt(0, &item)) && item != nullptr) {
+                    result = shellItemPath(item);
+                    item->Release();
+                }
+            }
+            items->Release();
+        }
+        open_dialog->Release();
+    }
+    return result;
+}
+
+// 当前正在浏览的目录。
+QString currentFolderPath(IFileDialog* dialog) {
+    QString result;
+    if (dialog != nullptr) {
+        IShellItem* folder = nullptr;
+        if (SUCCEEDED(dialog->GetFolder(&folder)) && folder != nullptr) {
+            result = shellItemPath(folder);
+            folder->Release();
+        }
+    }
+    return result;
+}
+
 // 拦截「选择文件夹」点击：把当前选中项（文件夹 → 其本身；文件 → 所在目录）记下来并直接关闭对话框，
 // 避免默认行为（在打开文件对话框里对文件夹点确定 = 进入该文件夹）。
 // 自定义按钮的点击事件来自单独的 IFileDialogControlEvents，所以两个事件接口都要实现。
@@ -82,26 +120,7 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE OnFileOk(IFileDialog* pfd) override {
-        chosen.clear();
-
-        IFileOpenDialog* open_dialog = nullptr;
-        if (SUCCEEDED(pfd->QueryInterface(IID_IFileOpenDialog, reinterpret_cast<void**>(&open_dialog))) &&
-            open_dialog != nullptr) {
-            IShellItemArray* items = nullptr;
-            if (SUCCEEDED(open_dialog->GetSelectedItems(&items)) && items != nullptr) {
-                DWORD count = 0;
-                items->GetCount(&count);
-                if (count >= 1) {
-                    IShellItem* item = nullptr;
-                    if (SUCCEEDED(items->GetItemAt(0, &item)) && item != nullptr) {
-                        chosen = shellItemPath(item);
-                        item->Release();
-                    }
-                }
-                items->Release();
-            }
-            open_dialog->Release();
-        }
+        chosen = selectedItemPath(pfd);
 
         if (chosen.isEmpty()) {
             // 没有可识别的选中项（例如用户只是在文件名框里敲了路径回车）：交给对话框默认行为。
@@ -142,17 +161,21 @@ public:
     // 把当前正在浏览的目录作为结果返回（不依赖列表里的选中项）。
     HRESULT STDMETHODCALLTYPE OnButtonClicked(IFileDialogCustomize* /*pfdc*/, DWORD dwIDCtl) override {
         if (dwIDCtl == kPickCurrentFolderButton && dialog_ != nullptr) {
-            IShellItem* folder = nullptr;
-            if (SUCCEEDED(dialog_->GetFolder(&folder)) && folder != nullptr) {
-                const QString candidate = shellItemPath(folder);
-                folder->Release();
-                if (!candidate.isEmpty() && folderHasPng(candidate)) {
-                    chosen = candidate;
-                    dialog_->Close(S_OK);
-                } else {
-                    // 当前目录里没有 PNG：提示并保持对话框打开，用户可继续选。
-                    showNoPngMessage();
-                }
+            // 优先用列表里选中的项：选中子文件夹就用它（在上一级直接选好目标文件夹也能确认）；
+            // 没有选中项（或选中项是普通文件）时，取当前正在浏览的目录。
+            QString candidate = selectedItemPath(dialog_);
+            if (!candidate.isEmpty() && !QFileInfo(candidate).isDir()) {
+                candidate.clear();
+            }
+            if (candidate.isEmpty()) {
+                candidate = currentFolderPath(dialog_);
+            }
+            if (!candidate.isEmpty() && folderHasPng(candidate)) {
+                chosen = candidate;
+                dialog_->Close(S_OK);
+            } else if (!candidate.isEmpty()) {
+                // 没有 PNG：提示并保持对话框打开，用户可继续选。
+                showNoPngMessage();
             }
         }
         return S_OK;
