@@ -12,4 +12,4 @@
 ## 3. 集成验证
 
 - [x] 3.1 本地逻辑预检：按工作流里的 `-D` 覆盖方式在本机复跑 `cmake --preset qt-release -DCMAKE_CXX_COMPILER=...` / `--build` / `--target package` 一遍，确认方式正确、zip 正常产出
-- [ ] 3.2 推送后在 GitHub Actions 页面确认首次运行结果（需用户网络操作）
+- [x] 3.2 推送后在 GitHub Actions 页面确认首次运行结果（需用户网络操作）
